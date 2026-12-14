@@ -7,13 +7,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Preflight failed; fix the reported prerequisit
 $running = Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^python(\.exe)?$' -and ($_.CommandLine -match 'ips_publisher\.publisher|gui_visualizer\.main') }
 if ($running) { throw 'Camera or visualizer is already running. Stop the existing session first.' }
 if (Test-CavsWslProcesses) { throw 'A WSL bridge or track adapter is already running. Stop the existing session first.' }
+if (Get-NetUDPEndpoint -LocalPort ([int]$CavsConfig.discovery_port) -ErrorAction SilentlyContinue) {
+    throw 'The demo discovery port is already in use. Stop the existing server first.'
+}
 $session = [Guid]::NewGuid().ToString('N')
 $env:CAVS_SESSION_ID = $session
 $logDir = Join-Path $env:LOCALAPPDATA "CAVS-Lab/logs/$session"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $children = @()
 try {
-    foreach ($name in @('bridge','track_adapter','camera')) {
+    foreach ($name in @('discovery','bridge','track_adapter','camera')) {
         $file = Join-Path $PSScriptRoot "start_$name.ps1"
         $children += Start-CavsChild $file $name $logDir 2
     }

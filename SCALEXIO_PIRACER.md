@@ -1,5 +1,9 @@
 # Native DDS camera → SCALEXIO → PiRacer test
 
+> Historical network commands below use the former car-hosted discovery server.
+> For the Windows-hosted server and current startup, use [START_HERE.md](START_HERE.md).
+
+
 > The subsequent autonomous track experiment has replaced the active
 > SCALEXIO application with a different protocol. This guide describes the
 > earlier position-response application; restore its `scalexio_ros.sic` and

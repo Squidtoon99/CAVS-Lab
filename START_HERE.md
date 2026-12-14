@@ -95,19 +95,31 @@ Get this repository onto the PiRacer, for example by cloning it there. On the
 PiRacer, from that clone, run the following with values from `lab.local.json`:
 
 ```bash
-bash scripts/car/provision.sh CAR_IPV4 VEHICLE_ID STEERING_TRIM DISCOVERY_PORT MAX_THROTTLE
+bash scripts/car/provision.sh WINDOWS_IPV4 VEHICLE_ID STEERING_TRIM DISCOVERY_PORT MAX_THROTTLE
 ```
 
 For the previously tested car the ID, trim, port and throttle limit were `5`,
 `0.15`, `11812` and `0.40`; the same values appear in the example config. The
 script builds the supplied ROS Jazzy Docker image, builds the two
-ROS packages and **creates but does not start** the discovery and hardware
-subscriber containers. It refuses to replace an existing installation or
-containers. This new provisioning path has not yet been verified on a fresh
+ROS packages and **creates but does not start** the hardware subscriber.
+`WINDOWS_IPV4` must match `wifi_address` in the Windows configuration; the
+Windows host runs the discovery server. The script refuses to replace an
+existing installation or container. This new provisioning path has not yet been verified on a fresh
 PiRacer; verify the image, I²C access, ID, trim, throttle direction and neutral
 on a stand before driving. The trim and motor direction are specific to the car.
-The current lab may already have working containers: do not replace them just
-to run the demo.
+For an existing lab car, preserve its current driver and prepare a stopped
+copy using the Windows discovery address (from PowerShell in the clone):
+
+```powershell
+Get-Content -Raw .\scripts\car\prepare_windows_discovery.py | ssh piracer@CAR_IPV4 "python3 - WINDOWS_IPV4 DISCOVERY_PORT"
+```
+
+Replace the placeholders with configured values and enter the password locally.
+The original `cavs-drive-trim-test` remains unchanged. The helper refuses to
+overwrite an existing new container. If the Windows Wi-Fi address changes, the
+new container must be recreated with the new address before running the demo;
+stop and remove only `cavs-drive-windows-discovery`, then repeat the preparation.
+Keep the car disarmed during this change.
 
 ## 4. Generate the dSPACE bridge and initial SIC once
 
@@ -160,7 +172,8 @@ configured project/application to be open and exactly one model in its topology.
    ```
 
    Enter the car SSH password locally if asked. The containers must already
-   exist. Verify both are running. This starts the hardware subscriber; the
+   exist. Verify `cavs-drive-windows-discovery` is running. This stops the old car
+   discovery and competing subscribers, then starts the hardware subscriber; the
    adapter remains disarmed until a controller run is requested.
 2. Run `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preflight.ps1`.
    Resolve any `[NEED]` item. The check does not command the car, open the
@@ -176,9 +189,9 @@ configured project/application to be open and exactly one model in its topology.
    powershell -NoProfile -ExecutionPolicy Bypass -File .\start_demo.ps1
    ```
 
-   It starts the bridge, disarmed adapter, camera and GUI, and prints the log
-   directory. It refuses to start a duplicate session. Closing the GUI stops
-   the processes started by that command; stop the car containers separately
+   It starts the Windows discovery server, bridge, disarmed adapter, camera
+   and GUI, and prints the log directory. It refuses to start a duplicate session. Closing the GUI stops
+   the processes started by that command; stop the car subscriber separately
    when they are no longer needed.
 4. In the GUI select the workspace-root `scalexio_path_demo.slx`, click **Build
    and load**, and wait for the disarmed heartbeat. Check the tag, heading and
@@ -190,3 +203,12 @@ For details, recovery behavior and limitations see the [loop demo guide](LOOPED_
 For the separate Point echo test, see [round-trip connectivity](dspace/round_trip/ROUND_TRIP_TEST.md).
 The echo and loop models replace each other on SCALEXIO; changing the target
 application requires an intentional ConfigurationDesk build/download.
+
+For independent diagnostics, run the following to keep the Windows discovery
+server in the current window:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start_discovery.ps1
+```
+
+Stop it before starting `start_demo.ps1`, which starts and owns its server. The round-trip test uses its own separate loopback server and port.

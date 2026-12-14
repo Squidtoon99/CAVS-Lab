@@ -41,7 +41,7 @@ def test_deployment_uses_configured_network_and_workspace(tmp_path, monkeypatch)
         'scalexio_address': '192.0.2.50', 'scalexio_host_address': '192.0.2.55',
         'scalexio_interface': 'eth9', 'configurationdesk_project': 'LabProject',
         'configurationdesk_application': 'LabApplication', 'car_address': '192.0.2.20',
-        'discovery_port': 12345,
+        'discovery_port': 12345, 'wifi_address': '192.0.2.30',
     }
     monkeypatch.setattr(deploy_controller, 'load_config', lambda: config)
     monkeypatch.setattr(deploy_controller, 'WORKSPACE', tmp_path)
@@ -79,6 +79,6 @@ def test_deployment_uses_configured_network_and_workspace(tmp_path, monkeypatch)
     verify = calls[2][0]
     assert verify[:6] == ['wsl', '-d', 'LabDistro', '-u', 'operator', '--']
     script = base64.b64decode(verify[-1].split()[1]).decode()
-    assert '192.0.2.20:12345' in script
+    assert '192.0.2.30:12345' in script
     assert "'/home/operator/control workspace/install/setup.bash'" in script
     assert "'/mnt/c/path with space/file'" in script

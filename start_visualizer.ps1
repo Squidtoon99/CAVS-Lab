@@ -7,7 +7,7 @@ if (-not $env:CAVS_PIXI_ACTIVE) {
     & pixi run --manifest-path (Resolve-CavsPath $CavsConfig.pixi_manifest) powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath
     exit $LASTEXITCODE
 }
-$env:ROS_DISCOVERY_SERVER = "$($CavsConfig.car_address):$($CavsConfig.discovery_port)"
+$env:ROS_DISCOVERY_SERVER = "$($CavsConfig.wifi_address):$($CavsConfig.discovery_port)"
 $env:CAVS_VEHICLE_ID = [string]$CavsConfig.vehicle_id
 $env:FASTRTPS_DEFAULT_PROFILES_FILE = Initialize-CavsDdsProfile
 . (Resolve-CavsPath $CavsConfig.windows_ros_setup)

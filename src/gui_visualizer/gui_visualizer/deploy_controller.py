@@ -94,7 +94,7 @@ def restore_target_route(config):
 
 def verify_controller(wsl, verify_script, profile, config):
     print('Verifying disarmed controller heartbeat...', flush=True)
-    discovery = f"{config['car_address']}:{config['discovery_port']}"
+    discovery = f"{config['wifi_address']}:{config['discovery_port']}"
     setup = config['wsl_control_workspace'].rstrip('/') + '/install/setup.bash'
     shell = ('set -e; source /opt/ros/jazzy/setup.bash; source ' + shlex.quote(setup) + '; '
              'export ROS_DISCOVERY_SERVER=' + shlex.quote(discovery) + ' '

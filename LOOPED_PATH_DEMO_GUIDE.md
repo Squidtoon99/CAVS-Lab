@@ -42,8 +42,9 @@ end the run; automatic recovery is not guaranteed.
 
 | Item | Current value |
 | --- | --- |
-| PiRacer SSH / DDS discovery server | `piracer@10.169.130.22`, UDP `11812` |
-| Windows and WSL Wi-Fi address | `10.169.130.153` |
+| PiRacer SSH | `piracer@10.169.130.22` |
+| Windows DDS discovery server | configured `wifi_address`, UDP `11812` |
+| Windows and WSL Wi-Fi address | Configured `wifi_address`; check after reconnecting |
 | SCALEXIO data address | `192.168.140.50` |
 | WSL SCALEXIO route | `eth0`, source `192.168.140.55` |
 | WSL ROS bridge workspace | `/home/hamza/scalexio_ros_ws` |
@@ -54,8 +55,9 @@ end the run; automatic recovery is not guaranteed.
 These addresses are installation-specific. If DHCP, WSL interfaces or lab
 network settings change, update `config/lab.local.json` and the corresponding
 firewall rules. The launchers generate the DDS profile from that configuration.
-The ROS discovery server in this setup runs **on the car**; if the car loses
-power, discovery for the lab participants can disappear as well.
+The demo launcher starts the ROS discovery server on Windows. If the Windows
+Wi-Fi address changes, update `wifi_address` and recreate the car subscriber
+for that address as described in [START_HERE.md](START_HERE.md).
 
 ## 2. Start the demo from the beginning
 
@@ -77,47 +79,21 @@ power, discovery for the lab participants can disappear as well.
    If the car does not respond, check power, battery and Wi-Fi first. Its
    address may have changed.
 
-### 2.2 SSH to the car and start discovery and the hardware subscriber
+### 2.2 Start the car subscriber
 
-From PowerShell:
-
-```powershell
-ssh -o StrictHostKeyChecking=accept-new piracer@10.169.130.22
-```
-
-Enter the PiRacer SSH password at the local prompt; do not put it in a script
-or chat. In the car's shell, start the two **existing** containers:
-
-```bash
-docker stop cavs-drive-hardware cavs-drive-strong-test 2>/dev/null || true
-docker start cavs-drive-discovery cavs-drive-trim-test
-docker ps --filter name=cavs-drive
-```
-
-Verify that `cavs-drive-discovery` and `cavs-drive-trim-test` show as running.
-The discovery container runs the Fast DDS discovery server on
-`10.169.130.22:11812`. The trim-test container runs the actual PiRacer drive
-subscriber, with a `0.40` maximum throttle and `0.15` steering trim for this
-car. Do not run a second hardware subscriber on the same drive topic. Inspect
-recent output if needed:
-
-```bash
-docker logs --tail 30 cavs-drive-discovery
-docker logs --tail 30 cavs-drive-trim-test
-exit
-```
-
-As an alternative to the interactive SSH commands, from the Windows workspace
-root run the following and enter the SSH password at the local prompt:
+First prepare `cavs-drive-windows-discovery` once using [START_HERE.md](START_HERE.md).
+With the car stopped and disarmed, run from the repository:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\scripts\resume_trim_services.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\resume_trim_services.ps1
 ```
 
-Both approaches assume the containers already exist. If
-they do not, the script cannot recreate them; see `SCALEXIO_PIRACER.md` and
-the lab's historical `camera_calibration` files for setup history. Do not replace the
-trimmed hardware driver with the older 0.25-throttle example by accident.
+Enter the PiRacer SSH password locally. The script verifies the configured
+Windows discovery address before stopping the old car server and subscribers,
+then starts the new subscriber. It preserves the original trimmed container as
+a backup. Never run two hardware subscribers simultaneously. The manual
+startup below uses `start_discovery.ps1`; the combined `start_demo.ps1`
+launcher starts its own server instead.
 
 ### 2.3 Start ConfigurationDesk and check the WSL route
 
@@ -147,9 +123,16 @@ address with `wsl -d Ubuntu-24.04 -u root -- ip -br address` before applying
 an old route. A SCALEXIO download can temporarily take the interface down. The
 GUI loader retries route restoration for up to 45 seconds.
 
-### 2.4 Start the WSL dSPACE ROS bridge
+### 2.4 Start Windows discovery and the WSL dSPACE ROS bridge
 
-Open a separate PowerShell window and leave it running:
+For these manual steps, first open a PowerShell window and leave this server
+running. Do not also start `start_demo.ps1`, which starts its own server:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\start_discovery.ps1
+```
+
+Then open a separate PowerShell window for the bridge and leave it running:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\start_bridge.ps1
@@ -248,10 +231,11 @@ building and loading again.
 
 Stop the car using the GUI and confirm it has stopped. Close the camera,
 adapter, bridge and visualizer only after the car is disarmed. In the SSH
-session, `docker stop cavs-drive-trim-test` stops the hardware subscriber;
-`docker stop cavs-drive-discovery` stops discovery if other lab users no
-longer need it. Power off the car when finished. Closing a Windows terminal
-does not always stop its WSL child: check before launching duplicates next time.
+session, `docker stop cavs-drive-windows-discovery` stops the hardware subscriber.
+Closing the combined demo GUI stops its Windows discovery server. For manual
+startup, stop the separate discovery window with Ctrl+C. Power off the car
+when finished. Closing a Windows terminal does not always stop its WSL child:
+check before launching duplicates next time.
 
 ## 3. System architecture
 
@@ -268,7 +252,7 @@ flowchart LR
     Detector --> GUI[Windows visualizer]
     Adapter -->|status| GUI
     GUI -->|start / stop services| Adapter
-    Discovery[Fast DDS discovery server on PiRacer] -. discovery .- Detector
+    Discovery[Fast DDS discovery server on Windows] -. discovery .- Detector
     Discovery -. discovery .- Bridge
     Discovery -. discovery .- Adapter
     Discovery -. discovery .- Driver
@@ -299,7 +283,7 @@ if commands stop arriving.
 | `/piracer/track/status` | `std_msgs/msg/String` | JSON adapter state, health, reason, lap count and other diagnostics |
 | `/piracer/track/start`, `/piracer/track/stop` | `std_srvs/srv/Trigger` | GUI start and stop requests |
 
-ROS discovery is provided by Fast DDS on the car, while WSL communicates with
+ROS discovery is provided by Fast DDS on Windows, while WSL communicates with
 SCALEXIO on the dedicated Ethernet path. DDS discovery is not itself the
 transport path for the SCALEXIO UDP link.
 
@@ -459,7 +443,7 @@ endpoints and data path before any powered test.
 
 | Symptom | Check |
 | --- | --- |
-| Car unreachable / discovery missing | Check battery, power, Wi-Fi and IP; SSH to the car and check both containers. Discovery is hosted on the car. |
+| Car unreachable / discovery missing | Check battery, power, Wi-Fi and IP; check the Windows discovery process and car subscriber. Verify both use the current Windows Wi-Fi address. |
 | GUI cannot build or Run is disabled | Select a `.slx`; confirm adapter and discovery are live and disarmed; open `ScalexioRoundTrip / Application_001`; wait for a successful load and heartbeat. A changed model file must be loaded again. |
 | Build succeeded but heartbeat verification failed | Confirm car/discovery and WSL bridge are running; check SCALEXIO target is running and restore the `eth0` route. The route can be temporarily unavailable after a target download. |
 | Camera image or tag is stale | Check camera connection, tag visibility/orientation and camera launcher. The 8 dB setting improved stationary detection at one difficult location; it is not a guarantee under blur or occlusion. |
