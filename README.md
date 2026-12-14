@@ -1,5 +1,7 @@
 # CAVS-Lab
 
+**New to the lab? Start with [setup and daily operation](START_HERE.md).**
+
 ## Goal
 The overall objective for this lab is to create a testbed for autonomous vehicle control. That is, it should be possible to observe the effects of a simulated autonomous vehicle on a real world equivalent "digital traffic twin." We aim to accomplish this by mirroring the output (vehicle commands/trajectories) from a dSpace SCALEXIO onto a scaled physical RC car (a [Waveshare PiRace Pro AI](https://www.waveshare.com/piracer-pro-ai-kit.htm)) in a lab environment.
 
@@ -20,7 +22,10 @@ The code for the project is stored under the `src/` directory, where each subfol
 
 Our current set of ROS nodes are as follows:
 - `ips_publisher` - Runs the Internal Positioning System (IPS) responsible for identifying and broadcasting the positions of AprilTags within the lab environment.
-- `gui_visualizer` - A GUI interface for tracking the position, movement, and detection status of each AprilTag.
+- `gui_visualizer` - A GUI interface for tracking AprilTags and presenting the live camera → SCALEXIO → PiRacer demo. See the [looped-path demo guide](LOOPED_PATH_DEMO_GUIDE.md) for startup, architecture, and controller code, and the [native DDS demo guide](SCALEXIO_PIRACER.md) for earlier hardware tests.
 - `ips_interfaces` - The `msgs` subfolder stores the ROS message formats that this system sends.
+- `piracer_control` - Receives normalized drive commands for the PiRacer Pro and stops on command timeout. See [PiRacer control setup and verification](PIRACER_CONTROL.md) for the message contract, ROS and SSH tunnel setup, and hardware test status.
+
+The [dSPACE assets](dspace/README.md) include the SCALEXIO round-trip echo test and the loop-demo Simulink controller.
 
 As a final note, ROS is primarily a peer-to-peer publisher/subscriber architecture. However, peer discovery is done through multicast, which is blocked entirely on UTD networks as a security measure. Therefore, we instead use a brokered connection via a central [discovery server](https://docs.ros.org/en/jazzy/Tutorials/Advanced/Discovery-Server/Discovery-Server.html) for finding peers.

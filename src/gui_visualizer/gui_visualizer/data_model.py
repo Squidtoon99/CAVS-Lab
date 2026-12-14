@@ -14,6 +14,7 @@ class VehicleState:
     vehicle_id: int
     position_x: float = 0.0
     position_y: float = 0.0
+    position_z: float = 0.0
     yaw: float = 0.0
     last_seen: float = 0.0
     msg_count: int = 0
