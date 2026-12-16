@@ -6,6 +6,9 @@ installation and normal startup. The supplied settings describe the December
 steering/motor settings are calibrated to that physical setup and must be
 checked again if hardware, the camera or the track changes.
 
+For a guided introduction to creating a model and ConfigurationDesk project,
+see the [new member tutorial](docs/NEW_MEMBER_TUTORIAL.md).
+
 The code and models are in this repository. The dSPACE-generated ROS bridge,
 Windows and WSL build outputs, and the ConfigurationDesk project are generated
 or installed separately. The setup scripts do not install vendor software,
@@ -199,7 +202,7 @@ configured project/application to be open and exactly one model in its topology.
    **Run controller**. Watch continuously; Stop and the physical cutoff must be
    available. Close the GUI only after confirming the car has stopped.
 
-For details, recovery behavior and limitations see the [loop demo guide](LOOPED_PATH_DEMO_GUIDE.md).
+For details, recovery behavior and limitations see the [loop demo guide](docs/LOOPED_PATH_DEMO_GUIDE.md).
 For the separate Point echo test, see [round-trip connectivity](dspace/round_trip/ROUND_TRIP_TEST.md).
 The echo and loop models replace each other on SCALEXIO; changing the target
 application requires an intentional ConfigurationDesk build/download.
@@ -208,7 +211,7 @@ For independent diagnostics, run the following to keep the Windows discovery
 server in the current window:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\start_discovery.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\launch\start_discovery.ps1
 ```
 
 Stop it before starting `start_demo.ps1`, which starts and owns its server. The round-trip test uses its own separate loopback server and port.

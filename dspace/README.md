@@ -11,15 +11,15 @@ follow [START_HERE.md](../START_HERE.md).
   The echo model and loop controller have different application behavior; the
   currently deployed loop controller does not echo the sample Points.
 - `full_loop/` contains the reference loop controller and its bus definition.
-  The [loop demo guide](../LOOPED_PATH_DEMO_GUIDE.md) describes the installed
+  The [loop demo guide](../docs/LOOPED_PATH_DEMO_GUIDE.md) describes the installed
   workspace and the GUI workflow.
 
-The lab GUI currently expects `scalexio_path_demo.slx` and `scalexio_bus.mat`
-in the workspace root, one directory above this repository. To use these
-copies on that setup, first stop and disarm the car, back up any existing
-workspace files, and copy the two files from `full_loop/` to that workspace
-root. Select the workspace-root model in the GUI, then build and load it.
-The GUI also expects the existing WSL ROS bridge and ConfigurationDesk project.
+The GUI builds the selected model in its own folder and expects
+`scalexio_bus.mat` beside it. To use the reference copies, first stop and
+disarm the car, back up any existing files, and copy both files from
+`full_loop/` to a working folder. Select that model in the GUI, then build
+and load it. The GUI also expects a matching generated WSL ROS bridge and
+ConfigurationDesk project.
 
 The setup block password fields in both repository models are empty. Supply
 the WSL password locally when updating the ROS interface using the dSPACE

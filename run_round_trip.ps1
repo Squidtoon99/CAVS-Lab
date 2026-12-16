@@ -14,12 +14,12 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $children = @()
 try {
     foreach ($name in @('round_trip_discovery','round_trip_bridge')) {
-        $file = Join-Path $PSScriptRoot "scripts/$name.ps1"
+        $file = Join-Path $PSScriptRoot "scripts/round_trip/$name.ps1"
         $children += Start-CavsChild $file $name $logs 3
     }
     Write-Host "Logs: $logs"
     Write-Host 'The SCALEXIO echo application must already be running; this command does not change the target.'
-    & (Join-Path $PSScriptRoot 'scripts/round_trip_sample.ps1')
+    & (Join-Path $PSScriptRoot 'scripts/round_trip/round_trip_sample.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'Round-trip test failed; check the target application, discovery, bridge and logs.' }
     Write-Host 'PASS: five distinct Points returned matching values.'
 } finally {

@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'lab_config.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'lab_config.ps1')
 if (-not $env:CAVS_PIXI_ACTIVE) {
     $env:CAVS_PIXI_ACTIVE = '1'
     & pixi run --manifest-path (Resolve-CavsPath $CavsConfig.pixi_manifest) powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath

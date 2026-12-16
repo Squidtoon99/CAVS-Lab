@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'scripts/lab_config.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'lab_config.ps1')
 $profile = ConvertTo-CavsBashLiteral (ConvertTo-CavsWslPath (Initialize-CavsDdsProfile))
 $setup = ConvertTo-CavsBashLiteral ($CavsConfig.wsl_bridge_workspace.TrimEnd('/') + '/install/setup.bash')
 $discovery = ConvertTo-CavsBashLiteral "$($CavsConfig.wifi_address):$($CavsConfig.discovery_port)"

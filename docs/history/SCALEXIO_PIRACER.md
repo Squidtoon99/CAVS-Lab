@@ -1,14 +1,14 @@
 # Native DDS camera → SCALEXIO → PiRacer test
 
 > Historical network commands below use the former car-hosted discovery server.
-> For the Windows-hosted server and current startup, use [START_HERE.md](START_HERE.md).
+> For the Windows-hosted server and current startup, use [START_HERE.md](../../START_HERE.md).
 
 
 > The subsequent autonomous track experiment has replaced the active
 > SCALEXIO application with a different protocol. This guide describes the
 > earlier position-response application; restore its `scalexio_ros.sic` and
 > adapter before using these instructions. For current setup and operation,
-> see [START_HERE.md](START_HERE.md) and the [loop guide](LOOPED_PATH_DEMO_GUIDE.md).
+> see [START_HERE.md](../../START_HERE.md) and the [loop guide](../LOOPED_PATH_DEMO_GUIDE.md).
 
 The physical test uses the Basler camera publisher on Windows, ROS 2 Jazzy,
 the dSPACE ROS bridge in Ubuntu-24.04 WSL, the SCALEXIO application, and the
@@ -119,7 +119,7 @@ wsl -d Ubuntu-24.04 -u hamza -- bash -c 'source /opt/ros/jazzy/setup.bash; sourc
 Then launch the GUI in another terminal:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\zxw240006\Desktop\ros_dspace_communication\CAVS-Lab\start_visualizer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\zxw240006\Desktop\ros_dspace_communication\CAVS-Lab\scripts\launch\start_visualizer.ps1
 ```
 
 The camera publisher supplies the JPEG preview on

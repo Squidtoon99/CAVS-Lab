@@ -1,6 +1,6 @@
 # Start and verify the SCALEXIO ROS round-trip test
 
-> This exact-match test requires the echo model packaged as `dspace/round_trip/scalexio_ros.slx`. The currently deployed PiRacer application uses different reply values. Replacing the running SCALEXIO application requires coordination with the operator; see the rebuild section. After the test, restore the loop controller described in [the demo guide](../../LOOPED_PATH_DEMO_GUIDE.md).
+> This exact-match test requires the echo model packaged as `dspace/round_trip/scalexio_ros.slx`. The currently deployed PiRacer application uses different reply values. Replacing the running SCALEXIO application requires coordination with the operator; see the rebuild section. After the test, restore the loop controller described in [the demo guide](../../docs/LOOPED_PATH_DEMO_GUIDE.md).
 
 With the echo application already built, downloaded and running, the WSL route
 set up, and the loop demo's bridge and adapter stopped, the configurable

@@ -5,6 +5,7 @@ import time
 import math
 import json
 import hashlib
+import os
 import sys
 from pathlib import Path
 
@@ -44,7 +45,8 @@ class MainWindow(QMainWindow):
         self._deployment_error = ''
         self._deployment_decoder = codecs.getincrementaldecoder('utf-8')(errors='replace')
         self._candidate_route = None
-        route_file = Path(__file__).resolve().parents[3] / 'config' / 'candidate_route.json'
+        route_file = Path(os.environ.get('CAVS_ROUTE_FILE') or
+                          Path(__file__).resolve().parents[3] / 'config' / 'candidate_route.json')
         if route_file.exists():
             try:
                 self._candidate_route = json.loads(route_file.read_text(encoding='utf-8'))

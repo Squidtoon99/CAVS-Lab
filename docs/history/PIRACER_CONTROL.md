@@ -1,12 +1,12 @@
 # PiRacer ROS 2 command subscriber
 
 > Historical network commands below use the former car-hosted discovery server.
-> For the Windows-hosted server and current startup, use [START_HERE.md](START_HERE.md).
+> For the Windows-hosted server and current startup, use [START_HERE.md](../../START_HERE.md).
 
 
 > This document records earlier bring-up tests. For current setup and the
-> tested native-DDS loop demo, start with [START_HERE.md](START_HERE.md) and
-> [the loop guide](LOOPED_PATH_DEMO_GUIDE.md). Older test observations below
+> tested native-DDS loop demo, start with [START_HERE.md](../../START_HERE.md) and
+> [the loop guide](../LOOPED_PATH_DEMO_GUIDE.md). Older test observations below
 > are not the current verification status.
 
 For the newer, physically tested native DDS and SCALEXIO integration, see

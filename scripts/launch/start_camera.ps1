@@ -1,7 +1,6 @@
 $ErrorActionPreference = 'Stop'
-$repo = $PSScriptRoot
-. (Join-Path $repo 'scripts/lab_config.ps1')
-$lab = Split-Path $repo -Parent
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'lab_config.ps1')
+$repo = $CavsRepo
 if (-not $env:CAVS_PIXI_ACTIVE) {
     $env:CAVS_PIXI_ACTIVE = '1'
     & pixi run --manifest-path (Resolve-CavsPath $CavsConfig.pixi_manifest) powershell -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath

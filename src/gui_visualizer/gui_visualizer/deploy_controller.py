@@ -23,14 +23,15 @@ def wsl_path(wsl, path):
 def build_controller(model, config):
     env = os.environ.copy()
     env['CAVS_CONTROLLER_MODEL'] = str(model)
-    env['CAVS_WORKSPACE'] = str(WORKSPACE)
+    # Keep each model, its Point bus file and its generated SIC together.
+    env['CAVS_WORKSPACE'] = str(model.parent)
     env['CAVS_WSL_USER'] = config['wsl_user']
     env['CAVS_TARGET_HOST_ADDRESS'] = config['scalexio_host_address']
     env['CAVS_WSL_BRIDGE_WORKSPACE'] = config['wsl_bridge_workspace']
     expression = "run('" + str(BUILD_SCRIPT).replace("'", "''") + "')"
     print('Building selected Simulink model...', flush=True)
     subprocess.run([str(Path(config['matlab_executable'])), '-batch', expression], env=env, check=True)
-    sic = WORKSPACE / (model.stem + '.sic')
+    sic = model.with_suffix('.sic')
     if not sic.is_file():
         raise RuntimeError('SIC output missing; deployment stopped.')
     return sic
@@ -117,7 +118,7 @@ def main():
     config = load_config()
     profile = os.environ.get('FASTRTPS_DEFAULT_PROFILES_FILE')
     if not profile or not Path(profile).is_file():
-        raise RuntimeError('Start the visualizer using start_visualizer.ps1 so its DDS profile is configured.')
+        raise RuntimeError('Start the visualizer using scripts/launch/start_visualizer.ps1 so its DDS profile is configured.')
     wsl = ['wsl', '-d', config['wsl_distribution'], '-u', config['wsl_user'], '--']
     verify_script = wsl_path(wsl, Path(__file__).with_name('verify_controller_live.py'))
     wsl_profile = wsl_path(wsl, profile)

@@ -1,6 +1,6 @@
 # PiRacer looped-path demo: operation and implementation
 
-> For current first-time setup and daily startup, use [START_HERE.md](START_HERE.md).
+> For current first-time setup and daily startup, use [START_HERE.md](../START_HERE.md).
 > Commands and paths below record the original lab installation and may not
 > reflect your `config/lab.local.json` settings.
 
@@ -57,7 +57,7 @@ network settings change, update `config/lab.local.json` and the corresponding
 firewall rules. The launchers generate the DDS profile from that configuration.
 The demo launcher starts the ROS discovery server on Windows. If the Windows
 Wi-Fi address changes, update `wifi_address` and recreate the car subscriber
-for that address as described in [START_HERE.md](START_HERE.md).
+for that address as described in [START_HERE.md](../START_HERE.md).
 
 ## 2. Start the demo from the beginning
 
@@ -81,11 +81,11 @@ for that address as described in [START_HERE.md](START_HERE.md).
 
 ### 2.2 Start the car subscriber
 
-First prepare `cavs-drive-windows-discovery` once using [START_HERE.md](START_HERE.md).
-With the car stopped and disarmed, run from the repository:
+First prepare `cavs-drive-windows-discovery` once using [START_HERE.md](../START_HERE.md).
+With the car stopped and disarmed, run from the workspace root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\resume_trim_services.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\scripts\resume_trim_services.ps1
 ```
 
 Enter the PiRacer SSH password locally. The script verifies the configured
@@ -129,13 +129,13 @@ For these manual steps, first open a PowerShell window and leave this server
 running. Do not also start `start_demo.ps1`, which starts its own server:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\start_discovery.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\scripts\launch\start_discovery.ps1
 ```
 
 Then open a separate PowerShell window for the bridge and leave it running:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\start_bridge.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\scripts\launch\start_bridge.ps1
 ```
 
 This starts the previously autodeployed ROS encode/receive and decode/transmit
@@ -150,15 +150,15 @@ Open **three separate PowerShell windows** at the workspace root. Run one
 command in each and leave them open:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\start_camera.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\scripts\launch\start_camera.ps1
 ```
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\start_track_adapter.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\scripts\launch\start_track_adapter.ps1
 ```
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\start_visualizer.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\CAVS-Lab\scripts\launch\start_visualizer.ps1
 ```
 
 Start only one instance of each. The camera launcher uses 2,500 µs exposure,
@@ -353,8 +353,9 @@ overlay and the adapter's route guard. Keep the chart waypoints and that JSON
 consistent when changing the route; changing the JSON alone does not update
 the SCALEXIO controller.
 
-On arming, the reference chart requires the tag within 30 pixels of the start
-and heading within 0.5 radians of `pi` (left). It advances waypoints when near
+On arming, the reference chart selects a nearby directed route segment and
+checks the tag's distance and heading against it. A special case near the
+start/finish prevents repeatedly counting laps after a reset. It advances waypoints when near
 a waypoint or sufficiently past it with limited lateral error. It avoids
 skipping the mandatory stop and final point. The chart faults if the vehicle
 is more than 65 pixels from its current segment. At waypoint 13 it enters a
@@ -435,7 +436,7 @@ controller. The existing `deploy_ros_bridge.m` updates the separate
 `scalexio_ros.slx` model, not automatically an arbitrary selected model; review
 and adapt the vendor workflow for the model being changed. The WSL `hamza`
 password is entered locally in the updater's password dialog. See the
-rebuild and license sections of `../ROUND_TRIP_TEST.md` and the supplied
+rebuild and license sections of [round-trip guide](../dspace/round_trip/ROUND_TRIP_TEST.md) and the supplied
 dSPACE manual. After an interface update, restart the WSL bridge and verify its
 endpoints and data path before any powered test.
 
@@ -451,7 +452,7 @@ endpoints and data path before any powered test.
 | Stale pose / speed / SCALEXIO counter | Check tag tracking, ROS discovery, bridge and target network route. A brief gap may pause and recover; a target watchdog fault requires restarting from the start. |
 | Car turns or drives unexpectedly | Stop immediately. Check tag arrow, steering trim, throttle sign, car direction and model protocol. Test on a stand before returning to the track. |
 | Commands are accepted but car does not move | Press Stop promptly. Keep the wheels clear on a stand and check motor engagement and direction before another ground run. ROS receipt alone does not establish that the ESC or wheels responded. |
-| `ROS_INTERFACE` 25.2 license error | Start a fresh MATLAB R2024b session with dSPACE 2025-B initialized; check the dSPACE/CodeMeter entitlement and version coverage. A fresh initialized session resolved the earlier failure, but its precise cause was not established. See `../ROUND_TRIP_TEST.md`. |
+| `ROS_INTERFACE` 25.2 license error | Start a fresh MATLAB R2024b session with dSPACE 2025-B initialized; check the dSPACE/CodeMeter entitlement and version coverage. A fresh initialized session resolved the earlier failure, but its precise cause was not established. See [round-trip guide](../dspace/round_trip/ROUND_TRIP_TEST.md). |
 | ROS bridge port already bound | Do not launch a second bridge. Check the existing WSL process and port `11111`, then stop the appropriate old instance before restarting. |
 
 Record actual behavior during a demonstration. A status message or a ROS

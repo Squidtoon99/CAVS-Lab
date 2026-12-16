@@ -1,7 +1,9 @@
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'scripts/lab_config.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'lab_config.ps1')
 $profile = ConvertTo-CavsBashLiteral (ConvertTo-CavsWslPath (Initialize-CavsDdsProfile))
-$route = ConvertTo-CavsBashLiteral (ConvertTo-CavsWslPath (Join-Path $PSScriptRoot 'config/candidate_route.json'))
+$routePath = if ($env:CAVS_ROUTE_FILE) { $env:CAVS_ROUTE_FILE } else { Join-Path $CavsRepo 'config/candidate_route.json' }
+if (-not (Test-Path -LiteralPath $routePath -PathType Leaf)) { throw "Route file not found: $routePath" }
+$route = ConvertTo-CavsBashLiteral (ConvertTo-CavsWslPath (Resolve-Path -LiteralPath $routePath).Path)
 $setup = ConvertTo-CavsBashLiteral ($CavsConfig.wsl_control_workspace.TrimEnd('/') + '/install/setup.bash')
 $executable = ConvertTo-CavsBashLiteral ($CavsConfig.wsl_control_workspace.TrimEnd('/') + '/install/piracer_control/lib/piracer_control/track_adapter')
 $discovery = ConvertTo-CavsBashLiteral "$($CavsConfig.wifi_address):$($CavsConfig.discovery_port)"

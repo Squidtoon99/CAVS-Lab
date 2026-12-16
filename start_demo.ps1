@@ -17,12 +17,12 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $children = @()
 try {
     foreach ($name in @('discovery','bridge','track_adapter','camera')) {
-        $file = Join-Path $PSScriptRoot "start_$name.ps1"
+        $file = Join-Path $PSScriptRoot "scripts/launch/start_$name.ps1"
         $children += Start-CavsChild $file $name $logDir 2
     }
     Write-Host "Logs: $logDir"
     Write-Host 'Close the visualizer to stop the processes started by this command. The car starts disarmed.'
-    & (Join-Path $PSScriptRoot 'start_visualizer.ps1')
+    & (Join-Path $PSScriptRoot 'scripts/launch/start_visualizer.ps1')
 } finally {
     # The adapter handles SIGINT by publishing disable; only PIDs created by
     # this session are touched. The ROS launch process then shuts down bridge nodes.

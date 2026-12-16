@@ -29,9 +29,11 @@ def test_deployment_rejects_missing_dds_profile_before_starting_build(tmp_path, 
 
 
 def test_deployment_uses_configured_network_and_workspace(tmp_path, monkeypatch):
-    model = tmp_path / 'controller.slx'
+    model_dir = tmp_path / 'training workspace'
+    model_dir.mkdir()
+    model = model_dir / 'controller.slx'
     model.write_bytes(b'placeholder')
-    (tmp_path / 'controller.sic').write_bytes(b'generated')
+    model.with_suffix('.sic').write_bytes(b'generated')
     profile = tmp_path / 'profile.xml'
     profile.write_text('<profiles/>')
     config = {
@@ -73,6 +75,7 @@ def test_deployment_uses_configured_network_and_workspace(tmp_path, monkeypatch)
     monkeypatch.setitem(sys.modules, 'win32com', win32com)
     monkeypatch.setitem(sys.modules, 'win32com.client', client)
     deploy_controller.main()
+    assert calls[0][1]['env']['CAVS_WORKSPACE'] == str(model_dir)
     assert calls[0][1]['env']['CAVS_WSL_BRIDGE_WORKSPACE'] == '/home/operator/bridge'
     assert calls[1][0] == ['wsl', '-d', 'LabDistro', '-u', 'root', '--', 'ip', 'route',
                           'replace', '192.0.2.50/32', 'dev', 'eth9', 'src', '192.0.2.55']

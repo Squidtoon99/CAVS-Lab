@@ -1,5 +1,6 @@
 """Exercise the live preview without a physical camera or vehicle."""
 import os
+import json
 import time
 from unittest.mock import Mock
 
@@ -10,6 +11,20 @@ from PyQt5.QtGui import QImage
 from PyQt5.QtWidgets import QApplication
 
 from gui_visualizer.main_window import MainWindow
+
+
+def test_route_override_uses_the_learner_file(tmp_path, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    route = {'points': [[1, 2], [3, 4]]}
+    path = tmp_path / 'learner route.json'
+    path.write_text(json.dumps(route), encoding='utf-8')
+    monkeypatch.setenv('CAVS_ROUTE_FILE', str(path))
+    window = MainWindow(Mock())
+    try:
+        assert window._candidate_route == route
+    finally:
+        window.close()
+        app.processEvents()
 
 
 def test_live_preview_and_stale_frame():
