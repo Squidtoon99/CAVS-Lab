@@ -2,12 +2,19 @@ import math
 import sys
 import time
 import numpy as np
-from scipy.spatial.transform import Rotation
 
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from ips_interfaces.msg import VehicleObservation
+from sensor_msgs.msg import CompressedImage
+from geometry_msgs.msg import PointStamped
+if __package__:
+    from .image_pose import image_pose
+    from .tag_retry import TargetRetry
+else:
+    from image_pose import image_pose
+    from tag_retry import TargetRetry
 
 import cv2
 from pupil_apriltags import Detector
@@ -27,12 +34,18 @@ class VehicleDetectionNode(Node):
                 ('camera.fps', 30.0),                    # Target framerate
                 ('apriltag.threads', 8),                 # Detection threads
                 ('apriltag.quad_decimate', 2.0),         # Image resolution down-scaling
+                ('apriltag.fallback_decimate', 1.0),     # Full-resolution retry for target tag
+                ('apriltag.fallback_sharpen_strength', 0.0), # Optional unsharp-mask retry
+                ('apriltag.min_track_margin', 20.0),     # Minimum decision margin for image pose
                 ('apriltag.quad_sigma', 0.0),            # Gaussian blur noise correction
                 ('apriltag.refine_edges', 1),            # Snap quads to gradients
                 ('apriltag.decode_sharpening', 0.2),     # Sharpening of decoded images
                 ('apriltag.tag_size', 0.15),             # Tag size in meters
                 ('apriltag.camera_coefficients',[1800.0, 1800.0, 1024.0, 1024.0]), # [fx, fy, cx, cy]
                 ('system.debug', False),                 # Debug UI disabled by default
+                ('system.preview_fps', 5.0),             # JPEG preview for visualizers
+                ('system.tag_front_edge', 'unset'),       # Calibrate using numbered corners
+                ('system.target_tag_id', -1),             # -1 disables fallback retry
                 ('system.number_vehicles', 20),          # Max vehicle ID to track
                 ('system.dropout_timeout', 1.0)          # Seconds before a missing tag is considered lost
             ]
@@ -55,6 +68,22 @@ class VehicleDetectionNode(Node):
             refine_edges=self.get_parameter('apriltag.refine_edges').value,
             decode_sharpening=self.get_parameter('apriltag.decode_sharpening').value,
         )
+        self.target_tag_id = self.get_parameter('system.target_tag_id').value
+        self.min_track_margin = self.get_parameter('apriltag.min_track_margin').value
+        self.fallback_sharpen_strength = self.get_parameter('apriltag.fallback_sharpen_strength').value
+        if not math.isfinite(self.fallback_sharpen_strength) or self.fallback_sharpen_strength < 0:
+            raise ValueError('apriltag.fallback_sharpen_strength must be finite and nonnegative')
+        self.fallback_detector = None
+        if self.target_tag_id >= 0:
+            self.fallback_detector = Detector(
+                families='tag36h11', nthreads=self.get_parameter('apriltag.threads').value,
+                quad_decimate=self.get_parameter('apriltag.fallback_decimate').value,
+                quad_sigma=self.get_parameter('apriltag.quad_sigma').value,
+                refine_edges=self.get_parameter('apriltag.refine_edges').value,
+                decode_sharpening=self.get_parameter('apriltag.decode_sharpening').value)
+        self.target_retry = (TargetRetry(self.fallback_detector, self.target_tag_id, self.min_track_margin,
+                                         self.camera_params, self.tag_size, self.fallback_sharpen_strength)
+                             if self.fallback_detector is not None else None)
 
         # 4. Initialize Camera & Format Converter
         self.camera = None
@@ -65,11 +94,19 @@ class VehicleDetectionNode(Node):
 
         # 5. Setup ROS Publishers
         qos = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
+        self.preview_publisher = self.create_publisher(CompressedImage, '/ips/camera/preview/compressed', qos)
+        self.preview_interval = 1.0 / max(0.1, self.get_parameter('system.preview_fps').value)
+        self.last_preview = 0.0
+        self.tag_front_edge = self.get_parameter('system.tag_front_edge').value
+        if self.tag_front_edge not in ('unset', 'edge01', 'edge12', 'edge23', 'edge30'):
+            raise ValueError('system.tag_front_edge must be unset or a calibrated corner pair')
+        self.image_pose_publishers = {}
         self.observation_publishers = {}
 
         for i in range(0, self.number_vehicles):
             topic_name = f'vehicle_{i}/vehicleObservation'
             self.observation_publishers[i] = self.create_publisher(VehicleObservation, topic_name, qos)
+            self.image_pose_publishers[i] = self.create_publisher(PointStamped, f'vehicle_{i}/image_pose', qos)
 
         # 6. Setup Debug Window & Timing
         if self.debug_mode:
@@ -140,45 +177,21 @@ class VehicleDetectionNode(Node):
             camera_params=self.camera_params, 
             tag_size=self.tag_size
         )
+        if self.target_retry is not None:
+            self.target_retry.observe(detected)
+            if not any(self.target_retry.valid(tag) for tag in detected):
+                accepted = self.target_retry.detect(gray_img)
+                if accepted:
+                    detected = [tag for tag in detected if tag.tag_id != self.target_tag_id] + accepted
+
+        if time.monotonic() - self.last_preview >= self.preview_interval:
+            self.publish_preview(gray_img, detected, frame_time)
 
         # Track dropped AprilTag detections in debug mode
         if self.debug_mode:
             self.update_debug_tracking(detected, gray_img)
 
-        # Process & Publish Detected Tags
-        for tag in detected:
-            vehicle_id = tag.tag_id
-            
-            if vehicle_id not in self.observation_publishers:
-                continue
-            
-            # --- POPULATE THE VehicleObservation MESSAGE ---
-            obs_msg = VehicleObservation()
-            
-            # 1. ID
-            obs_msg.vehicle_id = vehicle_id
-            
-            # 2. Standard Header
-            obs_msg.header.stamp = frame_time
-            obs_msg.header.frame_id = "map"
-            
-            # 3. Valid After Stamp (Compensating for camera/processing latency)
-            obs_msg.valid_after_stamp = frame_time
-            
-            # 4. Pose - Position (tag.pose_t is a 3x1 translation vector)
-            obs_msg.pose.position.x = float(tag.pose_t[0][0])
-            obs_msg.pose.position.y = float(tag.pose_t[1][0])
-            obs_msg.pose.position.z = float(tag.pose_t[2][0])
-
-
-            
-            obs_msg.pose.orientation.x = math.atan2(float(tag.pose_t[1][0]), float(tag.pose_t[0][0]))
-            obs_msg.pose.orientation.y = 0
-            obs_msg.pose.orientation.z = 0
-            obs_msg.pose.orientation.w = 0
-
-            # Publish the fully populated message
-            self.observation_publishers[vehicle_id].publish(obs_msg)
+        self.publish_observations(detected, gray_img.shape, frame_time)
 
         # Debug Visualization
         if self.debug_mode:
@@ -186,6 +199,60 @@ class VehicleDetectionNode(Node):
 
         # Release the buffer back to Pylon
         grabResult.Release()
+
+    def publish_preview(self, gray_img, detected, frame_time):
+        """Publish a brightened preview; detection uses the original frame."""
+        preview = cv2.cvtColor(cv2.convertScaleAbs(gray_img, alpha=1.8), cv2.COLOR_GRAY2BGR)
+        for tag in detected:
+            corners = tag.corners.astype(int)
+            cv2.polylines(preview, [corners], True, (30, 220, 60), 5)
+            center = tuple(tag.center.astype(int))
+            cv2.putText(preview, f'ID {tag.tag_id}', (center[0] + 25, center[1] - 25),
+                        cv2.FONT_HERSHEY_SIMPLEX, 1.2, (30, 220, 60), 3)
+        preview = cv2.resize(preview, (816, 818))
+        ok, encoded = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 75])
+        if ok:
+            msg = CompressedImage()
+            msg.header.stamp = frame_time
+            msg.format = 'jpeg'
+            msg.data = encoded.tobytes()
+            self.preview_publisher.publish(msg)
+        self.last_preview = time.monotonic()
+
+    def publish_observations(self, detected, image_shape, frame_time):
+        """Publish each detected vehicle and, when calibrated, its image pose."""
+        for tag in detected:
+            vehicle_id = tag.tag_id
+            if vehicle_id not in self.observation_publishers:
+                continue
+            observation = VehicleObservation()
+            observation.vehicle_id = vehicle_id
+            observation.header.stamp = frame_time
+            observation.header.frame_id = 'map'
+            observation.valid_after_stamp = frame_time
+            observation.pose.position.x = float(tag.pose_t[0][0])
+            observation.pose.position.y = float(tag.pose_t[1][0])
+            observation.pose.position.z = float(tag.pose_t[2][0])
+
+            # Preserve the existing legacy orientation field; it is not a
+            # calibrated quaternion. The demo uses image_pose instead.
+            observation.pose.orientation.x = math.atan2(float(tag.pose_t[1][0]), float(tag.pose_t[0][0]))
+            observation.pose.orientation.y = 0
+            observation.pose.orientation.z = 0
+            observation.pose.orientation.w = 0
+            self.observation_publishers[vehicle_id].publish(observation)
+            if (self.tag_front_edge != 'unset' and tag.hamming == 0 and
+                    tag.decision_margin >= self.min_track_margin):
+                try:
+                    x, y, heading = image_pose(
+                        tag.center, tag.corners, image_shape[1], image_shape[0], self.tag_front_edge)
+                    pose = PointStamped()
+                    pose.header.stamp = frame_time
+                    pose.header.frame_id = 'camera_image_pixels'
+                    pose.point.x, pose.point.y, pose.point.z = x, y, heading
+                    self.image_pose_publishers[vehicle_id].publish(pose)
+                except ValueError as exc:
+                    self.get_logger().warning(f'Invalid image pose: {exc}')
 
     def update_debug_tracking(self, detected, gray_img):
         now = time.time()

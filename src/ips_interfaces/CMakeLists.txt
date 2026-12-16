@@ -19,6 +19,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/SystemTrigger.msg"
   "msg/VehicleObservation.msg"
   "msg/VehicleState.msg"
+  "msg/DriveCommand.msg"
   DEPENDENCIES geometry_msgs builtin_interfaces std_msgs
 )
 

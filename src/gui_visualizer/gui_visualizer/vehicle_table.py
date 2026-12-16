@@ -1,6 +1,5 @@
 """QTableWidget that shows per-vehicle details (x, y, yaw, status)."""
 
-import math
 import time
 from typing import Dict
 
@@ -14,7 +13,7 @@ from .data_model import VehicleState
 class VehicleTable(QTableWidget):
     """Tabular display of vehicle state refreshed by the main window."""
 
-    COLUMNS = ["ID", "Status", "X (m)", "Y (m)", "Yaw (°)", "Msgs", "Age (s)"]
+    COLUMNS = ["ID", "Status", "X (m)", "Y (m)", "Z (m)", "Msgs", "Age (s)"]
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -58,7 +57,7 @@ class VehicleTable(QTableWidget):
                 "● Active" if active else "○ Lost",
                 f"{v.position_x:.4f}",
                 f"{v.position_y:.4f}",
-                f"{math.degrees(v.yaw):.1f}",
+                f"{v.position_z:.4f}",
                 str(v.msg_count),
                 f"{age:.1f}",
             ]
