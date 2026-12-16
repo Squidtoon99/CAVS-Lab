@@ -279,6 +279,38 @@ publishing `/vehicle_5/drive_command`. Image pixels are not ground-plane meters.
 
 ## 5. Write the waypoint controller
 
+The controller repeatedly answers three questions: **Where am I on the
+route? Where should I aim? How much should I steer?** It runs once per model
+step, using the tag's position `(x, y)` and heading. It works in preview-image
+pixels: `x` increases to the right and `y` increases downward. Heading is in
+radians, measured from positive `x` toward positive `y`. Positive angles
+therefore turn clockwise in the displayed image. Check that the visualizer's
+heading arrow points toward the actual front of the car.
+
+Each route segment is a straight line between consecutive waypoints. The
+controller joins a nearby segment, aims ahead, pauses at the intersection,
+and reports completion at the end. The external adapter decides whether to
+start another lap. This sketch is conceptual; the real route has more bends:
+
+```text
+    A (previous waypoint) ----- P ------- T ------ B (next waypoint)
+                                |
+                                | distance to segment
+                                C = car/tag position (x, y)
+                                           T = lookahead target
+```
+
+`P` is the car's nearest point on segment A–B, clipped to its endpoints. The
+target `T` is farther along the route and can lie on a later segment. Steering
+toward `T` helps the car start turning before it reaches a corner.
+
+If MATLAB is new to you, `=` assigns a value, `==` compares values, `~=`
+means “not equal,” `&&` means “and,” `||` means “or,” and `~` means “not.”
+`%` starts a comment, `...` continues a statement on the next line, and a
+semicolon suppresses command-window output. A `for` loop repeats its body;
+`if` chooses a branch; `end` closes a loop, conditional, or function.
+`return` exits the function for the current model step.
+
 You will build **one function** in stages. Add each code section below to the
 same MATLAB Function editor, in the order shown. Do not add extra `end`
 statements between sections. MATLAB may show an incomplete-function error until
@@ -303,6 +335,12 @@ the state, `waypoint` the next target, and `stopped` whether the intersection
 pause has occurred. `isempty` initializes memory on the first call. Begin each
 call with zero outputs; an unarmed input resets the state and returns before
 any movement command is calculated.
+
+The lab protocol packs the run flag and heading into one number. If `encoded`
+is `10.5`, the run flag is 1 and the recovered heading is `0.5` radians; if it
+is `0.5`, the run flag is 0 and the car is disarmed. `double` converts the
+true/false comparison to numeric 1 or 0. Sender and controller must agree on
+this encoding.
 
 ```matlab
 function [throttle, steering, status] = control(x, y, encoded, counter)
@@ -389,6 +427,32 @@ otherwise the shared last endpoint could immediately count another lap. The
 `stopped` flag prevents an extra intersection pause when joining later in the
 route.
 
+Here is the projection calculation for one segment. Let its start be
+`A = (wx(j), wy(j))`, its end be `B`, and the car position be `C = (x, y)`.
+The vector `v = B - A = (dx, dy)` points along the segment. The expression
+
+```text
+u = ((C - A) dot v) / (v dot v)
+P = A + u v
+```
+
+finds how far along the segment the car projects. The dot product multiplies
+corresponding components and adds them: `(C - A) dot v` is the numerator in
+the code, and `v dot v = dx*dx + dy*dy`. `max(0, min(1, ...))` clamps `u`
+to 0–1, so `P` cannot lie beyond the segment. For example, on a segment from
+`(100, 100)` to `(200, 100)`, a car at `(140, 130)` gives `u = 0.4`,
+`P = (140, 100)`, and `hypot(0, 30) = 30` pixels of distance.
+
+`atan2(dy, dx)` gives the segment's direction in radians. Subtracting it from
+the car's heading gives a difference, but angles wrap at ±π: headings just
+below +π and just above −π are close, not almost a full turn apart.
+`atan2(sin(difference), cos(difference))` expresses the shortest signed
+difference in that interval. The loop normally chooses the closest segment;
+heading only breaks ties within `1e-9` pixels. The subsequent checks require
+the chosen segment to be within 40 pixels and its heading error to be at most
+0.9 radians (about 52°). These are joining checks, not measurements of the
+whole car's clearance.
+
 ```matlab
 if phase == 0
     % Select the nearest directed route segment; heading breaks ties at
@@ -464,6 +528,32 @@ pixels faults. Separate distance and along-track tests trigger the mandatory
 pause and completion. A controller corridor checks the tag center, not the
 entire car footprint.
 
+For each current segment, `along` is the **unclipped** version of `u`: 0 at
+the previous waypoint, 1 at the target, and greater than 1 after passing it.
+`lateral` is the perpendicular distance to the segment's extended line:
+
+```text
+along   = ((C - A) dot v) / (v dot v)
+lateral = abs((C.x - A.x)*v.y - (C.y - A.y)*v.x) / length(v)
+```
+
+The numerator of `lateral` is a 2-D cross-product magnitude. Dividing by
+`length(v) = sqrt(v.x^2 + v.y^2)` converts it to a distance in pixels. The
+loop advances when the car is within 35 pixels of the waypoint, or has passed
+it (`along >= 1`) while within 35 pixels of the extended line. `break` exits
+the loop as soon as it cannot advance; the loop may advance through more than
+one waypoint in one call, but stops before skipping the mandatory pause or
+finish.
+
+The next projection clamps `u` again and faults if the tag is over 65 pixels
+from the current **finite segment**. `distance` is the straight-line distance
+to the target. `along_target` is signed distance along the segment from that
+target: negative before it and positive after it. For waypoint 13, the pause
+starts within 30 pixels or when the car is no more than 25 pixels before the
+target along the segment. At waypoint 26, the corresponding limits are 25 and
+20 pixels. These thresholds are lab tuning values, not guarantees about the
+car's stopping position; it can coast after a stop command.
+
 ```matlab
 % Advance only when close to the current waypoint; the stop and final point
 % are never skipped. Off-route detection limits the current segment error.
@@ -511,6 +601,39 @@ and cosine avoids a discontinuity at ±π. `wheel_angle` and the steering limit
 are lab-tuned approximations, not a calibrated vehicle model. Finally, output
 nominal throttle 0.20 and driving status 1. The adapter performs additional
 sign conversion, scaling and safeguards before a command reaches the PiRacer.
+
+First, `(tx, ty)` starts at `P`, the projected point. The loop spends the
+90-pixel lookahead distance along successive segments. If the next waypoint is
+farther away than the remaining distance, `dx/length_to_end` and
+`dy/length_to_end` form a unit vector, and multiplying it by `lookahead` moves
+exactly that many pixels toward the waypoint. Otherwise, the loop reaches that
+waypoint, subtracts the distance traveled, and continues. It cannot look past
+the intersection before the pause or past the finish.
+
+`atan2(ty-y, tx-x)` is the direction from the car to the target. Subtract the
+car heading and wrap the result to ±π to get `angle_error`: zero means the
+target is directly ahead. In this image coordinate system, a positive error
+points clockwise from the car's heading. For example, if the car points right
+(`heading = 0`) and the target is directly below it, the target direction and
+error are `π/2` radians (90°).
+
+The next line is a **tuned steering heuristic** inspired by looking ahead:
+`sin(angle_error)` gives zero for a target directly ahead, and its sign changes
+on opposite sides of the heading. The denominator uses the target distance,
+but never less than 35 pixels, to avoid excessive response near the target.
+The constants `120`, `35`, and `0.5` were tuned for this lab; they are not
+derived here from a calibrated tire or vehicle model. Dividing by `0.5`
+scales the angle into a steering command, the leading minus sign follows this
+controller's measured sign convention, and `max`/`min` clamp the result to
+−0.8 through +0.8. For example, a zero angle error produces zero steering;
+positive error produces a negative controller output before any clamp. The
+adapter subsequently applies its own configured sign conversion, so do not
+infer physical wheel direction from this sign alone.
+
+`throttle = 0.20` is a nominal controller request, not a speed in meters per
+second. The adapter may modify or suppress it based on its settings and
+checks. The status values communicate controller state separately from these
+commands.
 
 ```matlab
 % Aim ahead along the route so the vehicle starts turning before a corner.
